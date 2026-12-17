@@ -159,6 +159,42 @@ async function setName(cv, text, t, retried) {
   c.shadowColor = "transparent"; c.drawImage(gold, 0, 0);
 }
 
+// Draws the finished overlay on one still canvas and clears each source area, for the PNG download.
+async function exportImage(text) {
+  const ready = () => scene && scene.querySelector(".plate,img") && (scene.querySelector(".nm").style.left || !channel.trim());
+  for (let i = 0; !ready(); i++) { if (i > 150) throw new Error("The overlay did not load."); await new Promise(r => setTimeout(r, 100)); }
+  await document.fonts.ready; await new Promise(r => setTimeout(r, 500));
+  const plate = scene.querySelector(".plate,img"); if (plate.decode) await plate.decode();
+  const cv = document.createElement("canvas"), stage = $("#stage").getBoundingClientRect(); cv.width = $("#fx").width; cv.height = $("#fx").height;
+  const c = cv.getContext("2d"), k = cv.width / stage.width, at = r => [(r.left - stage.left) * k, (r.top - stage.top) * k, r.width * k, r.height * k];
+  c.drawImage(plate, 0, 0, cv.width, cv.height);
+  const warned = text && scene.querySelector(".dc").classList.contains("on");
+  c.save(); c.globalCompositeOperation = "destination-out"; for (const p of getHoles(warned)) c.fill(p); c.restore();
+  const write = (e, line, x, y, h, w) => {
+    const s = getComputedStyle(e); c.save(); c.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`; c.fillStyle = s.color;
+    const room = w || undefined; if (e.scrollWidth > e.clientWidth + 1 && w) { while (line && c.measureText(line + "\u2026").width > w) line = line.slice(0, -1); line += "\u2026"; }
+    const m = c.measureText(line), base = y + (h - m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2 + m.fontBoundingBoxAscent;
+    for (const [, color, dx, dy, blur] of [...s.textShadow.matchAll(/(rgba?\([^)]*\)) (\S+)px (\S+)px (\S+)px/g)].reverse()) { c.shadowColor = color; c.shadowOffsetX = +dx; c.shadowOffsetY = +dy; c.shadowBlur = +blur; c.fillText(line, x, base, room); }
+    c.shadowColor = "transparent"; c.fillText(line, x, base, room); c.restore();
+  };
+  // One entry per line as the browser wrapped it.
+  const lines = e => {
+    const node = e.firstChild, out = []; if (!node) return out;
+    for (const m of node.data.matchAll(/\S+/g)) { const r = document.createRange(); r.setStart(node, m.index); r.setEnd(node, m.index + m[0].length); const [x, y, , h] = at(r.getBoundingClientRect()), l = out[out.length - 1]; l && Math.abs(l.y - y) < 4 ? l.line += " " + m[0] : out.push({line: m[0], x, y, h}); }
+    return out;
+  };
+  const dot = scene.querySelector(".dot"); if (dot) { const [x, y, w] = at(dot.getBoundingClientRect()), s = getComputedStyle(dot); c.save(); c.fillStyle = s.backgroundColor; c.beginPath(); c.arc(x + w / 2, y + w / 2, w / 2, 0, 7); c.fill(); c.restore(); }
+  for (const e of scene.querySelectorAll(text ? ".tg,.ct" : ".ct")) for (const l of lines(e)) write(e, l.line, l.x, l.y, l.h, e.matches(".tg") ? e.getBoundingClientRect().width * k : 0);
+  if (text) { const n = scene.querySelector(".nm"); if (n.style.left) c.drawImage(n, ...at(n.getBoundingClientRect())); }
+  if (warned) {
+    const d = scene.querySelector(".dc"), [x, y, w, h] = at(d.getBoundingClientRect()), [ix, iy] = at(d.querySelector("svg").getBoundingClientRect());
+    c.fillStyle = "#0a0708d9"; c.beginPath(); c.roundRect(x, y, w, h, 12); c.fill(); c.strokeStyle = "#ffc24a8c"; c.lineWidth = 2; c.beginPath(); c.roundRect(x + 1, y + 1, w - 2, h - 2, 11); c.stroke();
+    c.save(); c.translate(ix, iy); c.fillStyle = c.strokeStyle = "#ffc24a"; c.lineWidth = 4; c.lineJoin = "round"; const tri = new Path2D("M22 3 42 37H2z"); c.fill(tri); c.stroke(tri); c.strokeStyle = "#1a1208"; c.lineWidth = 5; c.lineCap = "round"; c.stroke(new Path2D("M22 14v11M22 31v.5")); c.restore();
+    const span = d.querySelector("span"); for (const l of lines(span)) write(span, l.line, l.x, l.y, l.h);
+  }
+  return cv;
+}
+
 const R = Math.random, x = $("#fx").getContext("2d");
 const dots = Array.from({length: 36}, () => ({x: R() * 1080, y: 1400 + R() * 520, r: 1 + R() * 2.2, v: 6 + R() * 16, p: R() * 6.3}));
 let last = 0;
@@ -177,6 +213,8 @@ function draw(ms) {
 }
 requestAnimationFrame(draw);
 
+// The two widget boxes; the game and camera are already open in the artwork.
+const getHoles = () => [[496, 1012, 548, 120], [496, 1146, 548, 128]].map(([x, y, w, h]) => { const p = new Path2D(); p.roundRect(x + 10, y + 10, w - 20, h - 20, 10); return p; });
 const first = Object.keys(THEMES)[0];
 // name.txt and disclaimer.txt beside this page are used whenever the helper on the PC is not answering.
 async function readHosted() {

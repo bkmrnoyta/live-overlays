@@ -220,7 +220,11 @@ const LAYOUTS = {
 const SCENE = {warn: [140, 960, 800, 76], name: [80, 800, 920, 190], center: true, chat: [34, 1226, 1012, 660]}, WIDE_SCENE = {warn: [268, 610, 760, 76], name: [78, 480, 1140, 190], center: true, chat: [1308, 28, 584, 1024]};
 // What TikTok draws over the 1080x1920 page on a phone: Game Ranking and LIVE Goal at y 30-95, gift banners at y 1160-1265 on the left, chat from about y 1290.
 // Frames start at the top edge. With gap, they start just below Game Ranking and LIVE Goal.
-function getLayout(key, gap, nocam) {
+function getLayout(key, gap, nocam, short) {
+  const base = getTallLayout(key, gap, nocam); if (!short || !base.wide) return base;
+  return {...base, ...(base.scene ? {chat: atEnd(420)} : SHORT[key](short, nocam))};
+}
+function getTallLayout(key, gap, nocam) {
   const L = getCamLayout(key, gap), make = nocam && (NOCAM[key] || L.wide === undefined && !L.scene && !L.original && NOCAM.twitch); return make ? {...L, cam: null, ...make(gap ? 118 : 24, gap)} : L;
 }
 // Without a facecam the freed room goes to the game where its shape allows it, then to the alert, goal and chat.
@@ -239,11 +243,26 @@ const NOCAM = {
   "wide-left": () => ({name: [658, 850, 680, 66], tag: [658, 860], goal: [652, 940, 692, 112], alert: [1384, 766, 508, 286], bare: false}),
   "wide-console": () => ({game: [61, 28, 1173, 880], name: [34, 1004, 560, 58], tag: [34, 1010], goal: [640, 948, 628, 104], alert: [406, 44, 484, 204], bare: true}),
   "wide-hud": () => ({game: [120, 140, 1056, 792], tag: [34, 992], tagw: 570, goal: [640, 972, 628, 80], alert: [406, 156, 484, 204], bare: true}),
-  "wide-tv": () => ({shell: [30, 14, 1235, 880], game: [72, 54, 1066, 800], name: [34, 1006, 560, 56], tag: [34, 1012], goal: [640, 952, 628, 100], alert: [363, 70, 484, 204]}),
+  "wide-tv": () => ({shell: [30, 14, 1235, 880], game: [72, 54, 1066, 800], name: [34, 1006, 588, 56], tag: [34, 1012], goal: [640, 952, 628, 100], alert: [363, 70, 484, 204]}),
   "wide-cabinet": () => ({game: [212, 166, 872, 654], keys: [28, 858, 1240, 84], tag: [34, 992], tagw: 570, goal: [640, 976, 628, 76]}),
   "wide-minimal": () => ({alert: [890, 761, 412, 309], bare: false}),
   "wide-full": () => ({chat: [1308, 254, 584, 798], goal: [688, 978, 580, 74]})
 };
+// TikTok shows four chat messages at most, about 330 high. The short box holds those four, and the room above it goes to the cam.
+// short is the height of the box: 420, or 528 when the disclaimer sits under its header. Without a facecam that room is for another source.
+const atTop = (h, y = 28, x = 1308) => [x, y, 584, 1012 - h - y], atEnd = (h, x = 1308) => [x, 1052 - h, 584, h];
+const SHORT = {
+  "wide-right": (h, nocam) => ({chat: atEnd(h), cam: atTop(h), spare: nocam, name: [34, 850, 588, 66], goal: [28, 940, 600, 112], alert: [668, 766, 600, 286], bare: false}),
+  "wide-left": (h, nocam) => ({chat: atEnd(h, 28), cam: atTop(h, 28, 28), spare: nocam, name: [658, 850, 588, 66], tag: [658, 860], goal: [652, 940, 600, 112], alert: [1292, 766, 600, 286], bare: false}),
+  "wide-console": (h, nocam) => ({chat: atEnd(h), ...(nocam ? {alert: atTop(h), bare: false} : {cam: atTop(h), game: [141, 28, 1013, 760], name: [34, 900, 588, 58], tag: [34, 906], goal: [28, 960, 600, 92], alert: [668, 828, 600, 224]})}),
+  "wide-hud": (h, nocam) => ({chat: atEnd(h), ...(nocam ? {alert: atTop(h, 140), bare: false} : {cam: atTop(h, 140), game: [182, 140, 931, 698], tag: [34, 888], tagw: 588, goal: [28, 948, 600, 104], alert: [668, 878, 600, 174]})}),
+  "wide-tv": (h, nocam) => ({chat: atEnd(h), bare: false, ...(nocam ? {alert: atTop(h)} : {cam: atTop(h), name: [34, 850, 588, 66], goal: [28, 940, 600, 112], alert: [668, 774, 600, 278]})}),
+  "wide-cabinet": (h, nocam) => ({chat: atEnd(h), bare: false, ...(nocam ? {alert: atTop(h)} : {cam: atTop(h), alert: [806, 792, 462, 260]})}),
+  "wide-minimal": (h, nocam) => ({chat: [1326, 1070 - h, 584, h], cam: [1326, 10, 584, 1036 - h], spare: nocam, alert: [890, 761, 412, 309], bare: false}),
+  "wide-full": (h, nocam) => ({chat: atEnd(420), cam: nocam ? null : [1533, 390, 359, 202], goal: [688, 978, 580, 74]}),
+  "wide-chatting": h => ({chat: atEnd(h), alert: atTop(h), name: [34, 850, 1228, 66], goal: [28, 940, 1240, 112]})
+};
+const getPageLayout = () => getLayout(layout, query.has("gap"), query.has("nocam"), query.has("shortchat") && (query.get("shortchat") === "plain" ? 420 : 528));
 function getCamLayout(key, gap) {
   const L = {...LAYOUTS[key]}, start = gap ? 118 : 24; if (L.scene) return {...(L.wide ? WIDE_SCENE : SCENE), ...L}; if (L.gapped) return gap ? {...L, ...L.gapped} : L; if (L.wide || L.bleed || L.original) return L;
   if (key === "chatting") { L.cam = [34, start, 1012, 1010 - start]; return L; }
@@ -529,10 +548,51 @@ async function setName(cv, text, t, retried) {
   c.shadowColor = "transparent"; c.drawImage(gold, 0, 0);
 }
 
+// Draws the finished overlay on one still canvas and clears each source area, for the PNG download.
+async function exportImage(text) {
+  const ready = () => scene && scene.querySelector(".plate,img") && (scene.querySelector(".nm").style.left || !channel.trim());
+  for (let i = 0; !ready(); i++) { if (i > 150) throw new Error("The overlay did not load."); await new Promise(r => setTimeout(r, 100)); }
+  await document.fonts.ready; await new Promise(r => setTimeout(r, 500));
+  const plate = scene.querySelector(".plate,img"); if (plate.decode) await plate.decode();
+  const cv = document.createElement("canvas"), stage = $("#stage").getBoundingClientRect(); cv.width = $("#fx").width; cv.height = $("#fx").height;
+  const c = cv.getContext("2d"), k = cv.width / stage.width, at = r => [(r.left - stage.left) * k, (r.top - stage.top) * k, r.width * k, r.height * k];
+  c.drawImage(plate, 0, 0, cv.width, cv.height);
+  const warned = text && scene.querySelector(".dc").classList.contains("on");
+  c.save(); c.globalCompositeOperation = "destination-out"; for (const p of getHoles(warned)) c.fill(p); c.restore();
+  const write = (e, line, x, y, h, w) => {
+    const s = getComputedStyle(e); c.save(); c.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`; c.fillStyle = s.color;
+    const room = w || undefined; if (e.scrollWidth > e.clientWidth + 1 && w) { while (line && c.measureText(line + "\u2026").width > w) line = line.slice(0, -1); line += "\u2026"; }
+    const m = c.measureText(line), base = y + (h - m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2 + m.fontBoundingBoxAscent;
+    for (const [, color, dx, dy, blur] of [...s.textShadow.matchAll(/(rgba?\([^)]*\)) (\S+)px (\S+)px (\S+)px/g)].reverse()) { c.shadowColor = color; c.shadowOffsetX = +dx; c.shadowOffsetY = +dy; c.shadowBlur = +blur; c.fillText(line, x, base, room); }
+    c.shadowColor = "transparent"; c.fillText(line, x, base, room); c.restore();
+  };
+  // One entry per line as the browser wrapped it.
+  const lines = e => {
+    const node = e.firstChild, out = []; if (!node) return out;
+    for (const m of node.data.matchAll(/\S+/g)) { const r = document.createRange(); r.setStart(node, m.index); r.setEnd(node, m.index + m[0].length); const [x, y, , h] = at(r.getBoundingClientRect()), l = out[out.length - 1]; l && Math.abs(l.y - y) < 4 ? l.line += " " + m[0] : out.push({line: m[0], x, y, h}); }
+    return out;
+  };
+  const dot = scene.querySelector(".dot"); if (dot) { const [x, y, w] = at(dot.getBoundingClientRect()), s = getComputedStyle(dot); c.save(); c.fillStyle = s.backgroundColor; c.beginPath(); c.arc(x + w / 2, y + w / 2, w / 2, 0, 7); c.fill(); c.restore(); }
+  for (const e of scene.querySelectorAll(text ? ".tg,.ct" : ".ct")) for (const l of lines(e)) write(e, l.line, l.x, l.y, l.h, e.matches(".tg") ? e.getBoundingClientRect().width * k : 0);
+  if (text) { const n = scene.querySelector(".nm"); if (n.style.left) c.drawImage(n, ...at(n.getBoundingClientRect())); }
+  if (warned) {
+    const d = scene.querySelector(".dc"), [x, y, w, h] = at(d.getBoundingClientRect()), [ix, iy] = at(d.querySelector("svg").getBoundingClientRect());
+    c.fillStyle = "#0a0708d9"; c.beginPath(); c.roundRect(x, y, w, h, 12); c.fill(); c.strokeStyle = "#ffc24a8c"; c.lineWidth = 2; c.beginPath(); c.roundRect(x + 1, y + 1, w - 2, h - 2, 11); c.stroke();
+    c.save(); c.translate(ix, iy); c.fillStyle = c.strokeStyle = "#ffc24a"; c.lineWidth = 4; c.lineJoin = "round"; const tri = new Path2D("M22 3 42 37H2z"); c.fill(tri); c.stroke(tri); c.strokeStyle = "#1a1208"; c.lineWidth = 5; c.lineCap = "round"; c.stroke(new Path2D("M22 14v11M22 31v.5")); c.restore();
+    const span = d.querySelector("span"); for (const l of lines(span)) write(span, l.line, l.x, l.y, l.h);
+  }
+  return cv;
+}
 
+
+function getHoles(warned) {
+  const L = getPageLayout(), t = getTheme(scene.dataset.theme, color), out = L.scene ? [] : [L.goal, L.bare ? null : L.alert].filter(Boolean).map(b => shape(t.frame, b, 0));
+  if (L.wide) { const [x, y, w, h] = L.chat, top = warned && !L.warn ? 174 : 66, p = new Path2D(); p.rect(x + 14, y + top, w - 28, h - top - 14); out.push(p); }
+  return out;
+}
 async function show(name, title, warning) {
   if (!THEMES[name]) name = "neon";
-  const L = getLayout(layout, query.has("gap"), query.has("nocam")), big = channel;
+  const L = getPageLayout(), big = channel;
   const line = L.scene ? query.get("text") || L.scene : title ? `${CONFIG.playing} ${title}` : CONFIG.idle;
   const key = [name, big, line, warning].join("|"); if (key === current) return; current = key;
   const b = getTheme(name, color), [nx, ny, nw, nh] = L.name, [cx, cy, cw] = L.chat, ink = L.info && b.light ? b.chat : b.ink;
@@ -556,7 +616,7 @@ const R = Math.random, KINDS = {
 let last = 0, parts = [], partKind = "";
 function draw(ms) {
   requestAnimationFrame(draw); if (ms - last < 33 || !scene) return;
-  const x = $("#fx").getContext("2d"), dt = Math.min(.1, (ms - last) / 1000), t = getTheme(scene.dataset.theme, color), k = KINDS[t.fx], L = getLayout(layout, query.has("gap"), query.has("nocam")), [rx, top, rw, rh] = L.scene ? [0, 0, W, H] : L.wide ? L.chat : [0, L.chat[1], W, H - L.chat[1]], end = top + rh; last = ms;
+  const x = $("#fx").getContext("2d"), dt = Math.min(.1, (ms - last) / 1000), t = getTheme(scene.dataset.theme, color), k = KINDS[t.fx], L = getPageLayout(), [rx, top, rw, rh] = L.scene ? [0, 0, W, H] : L.wide ? L.chat : [0, L.chat[1], W, H - L.chat[1]], end = top + rh; last = ms;
   if (partKind !== t.fx + top) { partKind = t.fx + top; parts = Array.from({length: Math.ceil(k.n * Math.min(1, rw / 900))}, () => ({x: rx + R() * rw, y: top + R() * rh, r: 1 + R() * 2.4, v: k.v[0] + R() * (k.v[1] - k.v[0]), p: R() * 6.3, c: R() < .6})); }
   x.clearRect(0, 0, W, H); x.save(); if (L.wide && !L.scene) { x.beginPath(); x.rect(rx, top, rw, rh); x.clip(); }
   for (const d of parts) {
@@ -596,8 +656,8 @@ function startOverlay() {
   document.documentElement.style.cssText = document.body.style.cssText = "width:100%;height:100%";
   const fit = () => { const s = Math.min(innerWidth / W, innerHeight / H); $("#stage").style.transform = `scale(${s})`; }; addEventListener("resize", fit); fit();
   if (query.has("demo")) {
-    document.body.classList.add("demo"); const L = getLayout(layout, query.has("gap"), query.has("nocam"));
-    for (const [b, label] of [[L.game, "Game"], [L.cam, query.has("extra") ? "Extra source" : "Facecam"], [L.bare && L.alert, "Alert"]]) if (b) $("#holes").insertAdjacentHTML("beforeend", `<div class="ph" style="left:${b[0]}px;top:${b[1]}px;width:${b[2]}px;height:${b[3]}px">${label}</div>`);
+    document.body.classList.add("demo"); const L = getPageLayout();
+    for (const [b, label] of [[L.game, "Game"], [L.cam, query.has("extra") || L.spare ? "Extra source" : "Facecam"], [L.bare && L.alert, "Alert"]]) if (b) $("#holes").insertAdjacentHTML("beforeend", `<div class="ph" style="left:${b[0]}px;top:${b[1]}px;width:${b[2]}px;height:${b[3]}px">${label}</div>`);
     if (L.wide) $(".msgs").style.cssText = `left:${L.chat[0] + 22}px;bottom:${H - L.chat[1] - L.chat[3] + 22}px`;
     readHosted().then(() => render({theme: "", name: hosted.name, title: query.get("title") || hosted.game || "Game title", disclaimerText: hosted.disclaimer}));
   } else { readHosted().then(() => { if (!scene) render(null); }); poll(); }
@@ -607,13 +667,14 @@ const GROUPS = {ps1: "PS1 themes", retro: "Retro console themes", horror: "Horro
 function startPicker() {
   document.body.classList.add("pick");
   const site = SITE, $$ = q => document.querySelectorAll(q);
-  let pick = {layout: "twitch", theme: "chrono", wide: false, warn: false, gap: false, pc: false, color: 0, size: "1920", long: 1920, canvas: "1080", cam: "on", box: false, name: "", title: "", fixed: "", note: ""}, timer;
+  let pick = {layout: "twitch", theme: "chrono", wide: false, warn: false, gap: false, pc: false, color: 0, size: "1920", long: 1920, canvas: "1080", cam: "on", box: false, chat: "tall", png: true, name: "", title: "", fixed: "", note: ""}, timer;
   try { pick = {...pick, ...JSON.parse(localStorage.getItem("pick"))}; } catch {}
   if (!LAYOUTS[pick.layout]) pick.layout = "twitch"; if (pick.theme !== "auto" && !THEMES[pick.theme]) pick.theme = "chrono";
   $("#pick").innerHTML = `<div><h1>Choose your overlay</h1><p>Pick a layout and a theme, check the preview, then copy the link into LIVE Studio.</p>
     <h2>Screen</h2><div class="opts" id="screens"><button data-k="tall"><span>Vertical<small>Phone screen, 9:16</small></span></button><button data-k="wide"><span>Landscape<small>Wide screen, 16:9</small></span></button></div>
     <h2>Layout</h2><div class="opts" id="layouts"></div>
     <h2>Facecam</h2><div class="opts" id="cams"></div>
+    <div id="chatbox"><h2>Chat size</h2><div class="opts" id="chats"></div></div>
     <label class="check" id="gaps"><input type="checkbox" id="gap"><span>Leave space at the top<small>On phones, TikTok puts Game Ranking and LIVE Goal over the top of your video. Check this to start the frame below them.</small></span></label>
     <label class="check" id="boxes"><input type="checkbox" id="box"><span>Show a Live chat box<small>Decoration only. LIVE Studio has no Chatbox source in portrait scenes. On phones, TikTok shows comments over the bottom of your video either way.</small></span></label>
     <h2>Size in LIVE Studio</h2><div class="opts" id="sizes"></div>
@@ -628,6 +689,10 @@ function startPicker() {
     <label class="check"><input type="checkbox" id="pc"><span>Use the start file on this computer<small>Detects the game open in DuckStation or Steam. If it is not detected, type the title in game.txt. The terminal window must stay open.</small></span></label>
     <h2>Link for LIVE Studio</h2><div class="link"><input id="url" readonly aria-label="Overlay link"><button id="copy">Copy link</button></div>
     <p style="margin-top:10px" id="how"></p>
+    <h2>Download as PNG</h2>
+    <p id="pnghelp"></p>
+    <label class="check"><input type="checkbox" id="png"><span>Include the name, game and disclaimer<small>Uncheck this to add your own text in LIVE Studio.</small></span></label>
+    <div class="link"><button id="save">Download PNG</button></div><p id="saved" role="status" style="margin-top:10px"></p>
     <h2>Positions in LIVE Studio</h2><div class="opts" id="canvases" style="margin-bottom:14px"></div><table><thead><tr><th>Source</th><th>Size</th><th>From left</th><th>From top</th></tr></thead><tbody id="pos"></tbody></table>
     <p style="margin:12px 0 40px" id="order"></p></div><div class="view"><iframe title="Overlay preview"></iframe></div>`;
   const tile = (k, label, hint, art, filter) => `<button data-k="${k}">${art ? `<i style="background-image:${art}${filter ? ";filter:" + filter : ""}"></i>` : ""}<span>${label}<small${art ? ' style="color:#e6e9ef"' : ""}>${hint}</small></span></button>`;
@@ -641,16 +706,29 @@ function startPicker() {
     else if (b.parentNode.id === "layouts") { pick.layout = k; if (LAYOUTS[k].original && pick.theme !== "auto" && !THEMES[pick.theme].old) pick.theme = "chrono"; }
     else if (b.parentNode.id === "colors") pick.color = +k;
     else if (b.parentNode.id === "cams") { pick.cam = k; if (k === "none" && CAMLESS[pick.layout]) pick.layout = CAMLESS[pick.layout]; }
+    else if (b.parentNode.id === "chats") pick.chat = k;
     else if (b.parentNode.id === "canvases") pick.canvas = k;
     else if (b.parentNode.id === "sizes") { if (k === "custom" && pick.size !== "custom") pick.long = +pick.size; pick.size = k; }
     else { if (k !== pick.theme) pick.color = 0; pick.theme = k; if (k === "auto") pick.pc = true; else if (!THEMES[k].old && LAYOUTS[pick.layout].original) pick.layout = "console"; }
     update();
   };
-  for (const id of ["warn", "pc", "gap", "box"]) $("#" + id).onchange = e => { pick[id] = e.target.checked; if (!pick.pc && pick.theme === "auto") pick.theme = "chrono"; update(); };
+  for (const id of ["warn", "pc", "gap", "box", "png"]) $("#" + id).onchange = e => { pick[id] = e.target.checked; if (!pick.pc && pick.theme === "auto") pick.theme = "chrono"; update(); };
   // The start file has its own title field value, so a title typed for a plain link never blocks detection.
   const field = id => id === "title" && pick.pc ? "fixed" : id;
   for (const id of ["name", "title", "note"]) { $("#" + id).value = pick[id]; $("#" + id).oninput = e => { pick[field(id)] = e.target.value; clearTimeout(timer); timer = setTimeout(update, 400); }; }
   $("#copy").onclick = async () => { clearTimeout(timer); update(); $("#url").select(); try { await navigator.clipboard.writeText($("#url").value); } catch { document.execCommand("copy"); } $("#copy").textContent = "Copied"; setTimeout(() => $("#copy").textContent = "Copy link", 1500); };
+  let still = "", file = "";
+  // The image comes from the real overlay page, opened out of sight at full size.
+  $("#save").onclick = async () => {
+    clearTimeout(timer); update(); const b = $("#save"), f = document.createElement("iframe"), name = file; b.disabled = true; $("#saved").textContent = "Making the image...";
+    f.style.cssText = `position:fixed;left:-5000px;top:0;border:0;width:${pick.wide ? 1920 : 1080}px;height:${pick.wide ? 1080 : 1920}px`; f.tabIndex = -1; f.setAttribute("aria-hidden", "true");
+    try {
+      await new Promise((ok, no) => { f.onload = ok; f.onerror = no; f.src = still; document.body.append(f); });
+      const cv = await f.contentWindow.exportImage(pick.png), blob = await new Promise(r => cv.toBlob(r, "image/png")), a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); $("#saved").textContent = `Saved ${name} to your downloads.`;
+    } catch { $("#saved").textContent = location.protocol === "file:" ? `Open ${site}pack.html to download the image. It does not work from a file on your computer.` : "The image could not be made. Check your internet connection, then try again."; }
+    f.remove(); b.disabled = false;
+  };
   // Sizes are stored as the long side. Typing one side fills in the other, so the overlay always fills its box.
   const SIZES = {tall: [["1920", "Full size"], ["1376", "For a 1440p monitor"], ["992", "For a 1080p monitor"]], wide: [["1920", "Full size"], ["1600", "For a 1080p monitor"], ["1280", "Small"]]};
   const dims = long => { const short = Math.round(long * 9 / 16); return pick.wide ? [long, short] : [short, long]; };
@@ -659,23 +737,29 @@ function startPicker() {
   const CAMLESS = {side: "twitch", chatting: "twitch", original: "console", "wide-chatting": "wide-right"};
   const BARE = {twitch: ["Twitch classic", "Game on top, name below"], stack: ["Edge to edge", "Full width game, tall chat"], focus: ["Game focus", "Tallest game area"], "wide-right": ["Chat on the right", "Name and alert below the game"], "wide-left": ["Chat on the left", "Name and alert below the game"], "wide-full": ["Full screen game", "Chat over the game"]};
   $("#cams").innerHTML = tile("on", "With facecam", "Frame for your camera") + tile("none", "No facecam", "Bigger game or more free space") + tile("extra", "Extra source", "Use the cam frame for another source");
+  $("#chats").innerHTML = tile("tall", "Tall chat", "Full height box") + tile("short", "Short chat", "Fits TikTok's 4 messages");
   for (const id of ["sw", "sh"]) $("#" + id).oninput = e => { const v = Math.round(+e.target.value) || 0; pick.long = (id === "sw") === pick.wide ? v : Math.round(v * 16 / 9); typed = id; update(); typed = ""; };
   let shown = "";
   function update() {
-    pick.wide = !!LAYOUTS[pick.layout].wide; if (pick.cam === "none" && CAMLESS[pick.layout]) pick.layout = CAMLESS[pick.layout]; const nocam = pick.cam === "none", L = getLayout(pick.layout, pick.gap, nocam), cam = pick.cam === "extra" ? "Extra source" : "Camera", z = v => Math.round(pick.canvas === "720" ? v * 2 / 3 : v), q = [], text = v => encodeURIComponent(v.trim());
+    pick.wide = !!LAYOUTS[pick.layout].wide; if (pick.cam === "none" && CAMLESS[pick.layout]) pick.layout = CAMLESS[pick.layout]; const nocam = pick.cam === "none", short = pick.wide && pick.chat === "short", noted = pick.warn || pick.pc || pick.theme === "auto" || !!(THEMES[pick.theme] || {}).rated, L = getLayout(pick.layout, pick.gap, nocam, short && (noted ? 528 : 420)), cam = pick.cam === "extra" || L.spare ? "Extra source" : "Camera", z = v => Math.round(pick.canvas === "720" ? v * 2 / 3 : v), q = [], text = v => encodeURIComponent(v.trim());
     if (!L.original) q.push("layout=" + pick.layout); if (pick.theme !== "auto") q.push("theme=" + pick.theme);
     const tinted = pick.theme !== "auto" && !L.original; if (![0, 1, 2].includes(pick.color)) pick.color = 0; if (tinted && pick.color) q.push("color=" + (pick.color + 1));
     const title = pick[field("title")];
     if (pick.name.trim()) q.push("name=" + text(pick.name)); if (title.trim() && !L.scene) q.push("title=" + text(title));
     if (pick.gap && !L.scene && !L.bleed && !L.original && !L.wide) q.push("gap");
-    if (nocam && !L.scene) q.push("nocam"); if (pick.box && !L.wide) q.push("chatbox");
+    if (nocam && !L.scene) q.push("nocam"); if (pick.box && !L.wide) q.push("chatbox"); if (short) q.push(noted ? "shortchat" : "shortchat=plain");
     if (pick.warn) q.push("disclaimer" + (pick.note.trim() ? "=" + text(pick.note) : ""));
     const page = L.original ? "" : "pack.html";
     $("#url").value = pick.pc ? site + "live/" + (q.length ? "?" + q.join("&") : "") : site + page + "?" + [...q, "solo"].join("&");
     const view = "./" + page + "?" + [...q, ...(pick.theme === "auto" ? ["theme=chrono"] : []), "solo", "demo", ...(pick.cam === "extra" ? ["extra"] : [])].join("&");
+    const before = still; still = "./" + page + "?" + [...q, ...(pick.theme === "auto" ? ["theme=chrono"] : []), "solo"].join("&");
+    file = [pick.layout, pick.theme === "auto" ? "chrono" : pick.theme, tinted && pick.color ? "color" + (pick.color + 1) : "", nocam && !L.scene ? "nocam" : "", short ? "shortchat" : "", pick.wide ? "1920x1080" : "1080x1920"].filter(Boolean).join("-") + ".png";
+    if (before !== still) $("#saved").textContent = "";
+    const open = L.scene ? (L.wide ? ["Chatbox"] : []) : ["Game", L.cam && cam, "Goal", pick.wide ? "Alert" : "Other widget", L.wide && "Chatbox"].filter(Boolean);
+    $("#pnghelp").textContent = `A still ${pick.wide ? "1920 × 1080" : "1080 × 1920"} image without animation. ` + (open.length ? `See-through areas: ${open.join(", ")}. Add it as an image source above your game${L.cam ? " and camera" : ""}.` : "This layout has no source areas, so nothing in it is see-through."); $("#png").checked = pick.png; $("#chatbox").hidden = !pick.wide; $$("#chats button").forEach(b => b.setAttribute("aria-pressed", b.dataset.k === pick.chat));
     if (view !== shown) $(".view iframe").src = shown = view;
     $("#pick").classList.toggle("widepick", pick.wide); $("#canvases").innerHTML = [["1080", 1920], ["720", 1280]].map(([k, l]) => tile(k, dims(l).join(" × "), "Canvas size")).join(""); $$("#canvases button").forEach(b => b.setAttribute("aria-pressed", b.dataset.k === pick.canvas));
-    $$("#screens button").forEach(b => b.setAttribute("aria-pressed", (b.dataset.k === "wide") === pick.wide)); $$("#layouts button").forEach(b => b.hidden = !!LAYOUTS[b.dataset.k].wide !== pick.wide || nocam && !!CAMLESS[b.dataset.k]); for (const k in BARE) { const [label, hint] = nocam ? BARE[k] : [LAYOUTS[k].label, LAYOUTS[k].hint], e = $(`#layouts [data-k="${k}"] span`); e.firstChild.data = label; e.lastChild.textContent = hint; } $$("#cams button").forEach(b => b.setAttribute("aria-pressed", b.dataset.k === pick.cam));
+    $$("#screens button").forEach(b => b.setAttribute("aria-pressed", (b.dataset.k === "wide") === pick.wide)); $$("#layouts button").forEach(b => b.hidden = !!LAYOUTS[b.dataset.k].wide !== pick.wide || nocam && !!CAMLESS[b.dataset.k]); for (const k in BARE) { const [label, hint] = short && (k === "wide-right" || k === "wide-left") ? [LAYOUTS[k].label, `${nocam ? "Extra source" : "Cam"} above the chat`] : nocam ? BARE[k] : [LAYOUTS[k].label, LAYOUTS[k].hint], e = $(`#layouts [data-k="${k}"] span`); e.firstChild.data = label; e.lastChild.textContent = hint; } $$("#cams button").forEach(b => b.setAttribute("aria-pressed", b.dataset.k === pick.cam));
     $$("#layouts button").forEach(b => b.setAttribute("aria-pressed", b.dataset.k === pick.layout)); $$(".themes button").forEach(b => b.setAttribute("aria-pressed", b.dataset.k === pick.theme));
     $("#warn").checked = pick.warn; $("#gap").checked = pick.gap; $("#box").checked = pick.box; $("#boxes").hidden = pick.wide; $("#gaps").hidden = !!(L.scene || L.bleed || L.original || L.wide); $("#pc").checked = pick.pc; if ($("#title").value !== title) $("#title").value = title; $("#title").placeholder = pick.pc ? "Leave blank to detect automatically" : "Example: Chrono Cross";
     $("#colorbox").hidden = !tinted;
@@ -686,10 +770,12 @@ function startPicker() {
     $("#sizes").innerHTML = [...sizes.map(([k, hint]) => tile(k, dims(+k).join(" × "), hint)), tile("custom", "Custom", "Type your own size")].join(""); $$("#sizes button").forEach(b => b.setAttribute("aria-pressed", b.dataset.k === pick.size)); $("#custom").hidden = !custom;
     $("#sizehelp").textContent = custom && !usable ? `Type a ${pick.wide ? "width" : "height"} from 320 to 3840.` : `${custom ? `Type one side and the other fills in to keep the ${pick.wide ? "16:9" : "9:16"} shape. ` : ""}If the bottom is cut off in LIVE Studio, choose a smaller size.`;
     $("#how").textContent = (usable ? `Set the width to ${w} and the height to ${h}, then select Fit. ` : "") + (pick.pc ? "Open the start file before you load the link. If you change the name, copy the link again." : "No terminal needed. If you change the name or the game, copy the link again.");
-    const chatTop = !L.scene && !L.warn && (pick.warn || pick.theme === "auto" || (THEMES[pick.theme] || {}).rated) ? 174 : 66;
+    const chatTop = !L.scene && !L.warn && noted ? 174 : 66;
+    // LIVE Studio keeps the chatbox at least 718 high and puts messages at its bottom, so in the short box the source reaches above the frame.
+    const chatArea = L.wide && (short ? [L.chat[0] + 14, L.chat[1] + L.chat[3] - 732, L.chat[2] - 28, 718] : [L.chat[0] + 14, L.chat[1] + chatTop, L.chat[2] - 28, L.chat[3] - chatTop - 14]);
     const widget = pick.wide ? "Alert" : "Other widget";
-    $("#pos").innerHTML = [["Overlay", pick.wide ? [0, 0, 1920, 1080] : [0, 0, 1080, 1920]], ["Game", L.game], [cam, L.cam], ["Goal", L.goal], [widget, L.alert], ["Open area", !L.wide && !L.original && !L.scene && L.chat], ["Chatbox", L.wide && [L.chat[0] + 14, L.chat[1] + chatTop, L.chat[2] - 28, L.chat[3] - chatTop - 14]]].filter(r => r[1]).map(([n, b]) => `<tr><td>${n}</td><td>${["Goal", "Alert", "Other widget", "Chatbox"].includes(n) ? "fits in " : ""}${z(b[2])} × ${z(b[3])}</td><td>${z(b[0])}</td><td>${z(b[1])}</td></tr>`).join("");
-    $("#order").textContent = L.scene ? `Show only this overlay${pick.wide ? " and the chatbox," : ""} and hide the game and camera.` : `Source order, from the top: ${widget}, ${pick.wide ? "Chatbox, " : ""}Goal, Overlay, ${L.cam ? cam + ", " : ""}Game.${pick.wide ? "" : " Alert and Chatbox are not available in portrait scenes. Use Tally counter or Creator rankings as the other widget. Comments cover the lower part of the open area on phones."}`;
+    $("#pos").innerHTML = [["Overlay", pick.wide ? [0, 0, 1920, 1080] : [0, 0, 1080, 1920]], ["Game", L.game], [cam, L.cam], ["Goal", L.goal], [widget, L.alert], ["Open area", !L.wide && !L.original && !L.scene && L.chat], ["Chatbox", chatArea]].filter(r => r[1]).map(([n, b]) => `<tr><td>${n}</td><td>${["Goal", "Alert", "Other widget", ...(short ? [] : ["Chatbox"])].includes(n) ? "fits in " : ""}${z(b[2])} × ${z(b[3])}</td><td>${z(b[0])}</td><td>${z(b[1])}</td></tr>`).join("");
+    $("#order").textContent = L.scene ? `Show only this overlay${pick.wide ? " and the chatbox," : ""} and hide the game and camera.` : `Source order, from the top: ${widget}, ${pick.wide ? "Chatbox, " : ""}Goal, Overlay, ${L.cam ? cam + ", " : ""}Game.${pick.wide ? "" : " Alert and Chatbox are not available in portrait scenes. Use Tally counter or Creator rankings as the other widget. Comments cover the lower part of the open area on phones."}${short ? " The Chatbox source is taller than its frame. Its top part is see-through, so what is under it still shows." : ""}`;
     try { localStorage.setItem("pick", JSON.stringify(pick)); } catch {}
   }
   update();
