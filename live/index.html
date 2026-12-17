@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<meta charset="utf-8"><title>Live overlay</title>
+<p hidden style="margin:40px;max-width:900px;padding:24px;background:#111;color:#fff;font:600 34px/1.4 sans-serif">Connecting to the start file on this computer. If this turns black, open the start file, then refresh this source.</p>
+<script>
+const go = () => location.replace("http://127.0.0.1:8777/" + location.search);
+const wait = new Promise((_, no) => setTimeout(no, 2500));
+Promise.race([fetch("http://127.0.0.1:8777/game", {cache: "no-store"}), wait]).then(go, () => { document.querySelector("p").hidden = false; setTimeout(go, 5000); });
+</script>
